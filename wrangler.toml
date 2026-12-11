@@ -1,0 +1,13 @@
+name = "sole-english-api"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+[vars]
+ALLOWED_ORIGINS = "https://YOUR-GITHUB-USERNAME.github.io,http://localhost:8000"
+# Choose currently available models in your provider accounts.
+OPENAI_MODEL = ""
+GEMINI_MODEL = ""
+ANTHROPIC_MODEL = ""
+# Uncomment and set the ID after creating the KV namespace:
+# [[kv_namespaces]]
+# binding = "HISTORY"
+# id = "YOUR_KV_ID"
