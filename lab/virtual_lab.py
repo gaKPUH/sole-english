@@ -100,13 +100,13 @@ def main():
  print(f'{len(cases)} scenarios × {limit} chat turns + review/quiz and dictionary probes. Live Gemini usage, maximum {budget.maximum} HTTP attempts at {endpoint}. {label}. No teacher archive calls.'); token=getpass.getpass('Class access code (hidden): ').strip();
  if not token: sys.exit('No code entered.')
  if input('Type RUN to authorize these API calls: ').strip()!='RUN': return
- out=pathlib.Path(a.output)/datetime.datetime.now().strftime('%Y%m%d-%H%M%S'); out.mkdir(parents=True,exist_ok=False); rows=[]; errors=0; stopped=False; count=0; stop_reason=None
+ out=pathlib.Path(a.output)/datetime.datetime.now().strftime('%Y%m%d-%H%M%S'); out.mkdir(parents=True,exist_ok=False); rows=[]; errors=0; stopped=False; stop_reason=None
  def call(route,data):
-  nonlocal count,errors,stopped,stop_reason
+  nonlocal errors,stopped,stop_reason
   if stopped: return {'error':'Stopped after provider or authorization failure'}
   if not budget.reserve():
    stopped=True; stop_reason='request budget exhausted'; return {'error':stop_reason}
-  time.sleep(max(0,a.delay)); count=budget.used; start=time.monotonic(); req=urllib.request.Request(endpoint+route,data=json.dumps(data).encode(),headers={'User-Agent':'Mozilla/5.0','Authorization':'Bearer '+token,'Content-Type':'application/json','Origin':'http://localhost:8000'},method='POST')
+  time.sleep(max(0,a.delay)); start=time.monotonic(); req=urllib.request.Request(endpoint+route,data=json.dumps(data).encode(),headers={'User-Agent':'Mozilla/5.0','Authorization':'Bearer '+token,'Content-Type':'application/json','Origin':'http://localhost:8000'},method='POST')
   try:
    with opener.open(req,timeout=45) as r: j=json.load(r)
   except urllib.error.HTTPError as e:
@@ -142,11 +142,11 @@ def main():
  finally:
   if rows:
    with (out/'turns.csv').open('w',newline='',encoding='utf-8-sig') as f: w=csv.DictWriter(f,fieldnames=list(rows[0])); w.writeheader(); w.writerows(rows)
-  lines=['# SOLE English virtual learner run','',f'Live backend calls attempted: {count}; errors: {errors}; completed chat turns: {len(rows)}.',label,'','## Per-scenario metrics','', '| Case | Turns | Mean tutor words | Over guideline | Open / all questions | Closed | Unclassified | Exclamation marks | Target tokens | Recycled types per turn (sum) |','|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|']
+  lines=['# SOLE English virtual learner run','',f'Live backend calls reserved: {budget.used}; errors: {errors}; completed chat turns: {len(rows)}.',label,'','## Per-scenario metrics','', '| Case | Turns | Mean tutor words | Over guideline | Open / all questions | Closed | Unclassified | Exclamation marks | Target tokens | Recycled types per turn (sum) |','|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|']
   for i,c in cases:
    rr=[r for r in rows if r['case']==i];
    if not rr: continue
    total=lambda k:sum(r[k] for r in rr if isinstance(r[k],(int,float))); den=total('open_questions')+total('closed_questions')+total('unclassified_questions'); lines.append(f"| {i} {c[3]} | {len(rr)} | {statistics.mean(r['tutor_words'] for r in rr):.1f} | {total('over_guideline')} | {total('open_questions')}/{den} | {total('closed_questions')} | {total('unclassified_questions')} | {total('exclamations')} | {total('target_tokens') if target else 'N/A'} | {total('recycled_targets') if target else 'N/A'} |")
-  lines+=['','## Interpretation limits','Scripted probes are reproducible, not adaptive agents or evidence of acquisition. Question classification is a surface heuristic; learner target reuse may be pre-scripted. Read JSON transcripts for authenticity, scaffolding, errors, source accuracy and assessment validity. Direct API tests do not test scrolling, audio, local storage, timers or badge UI. No real learner data or history writes.','',f'Stop reason: {stop_reason or "completed"}. Request budget: {count}/{budget.maximum}.']
+  lines+=['','## Interpretation limits','Scripted probes are reproducible, not adaptive agents or evidence of acquisition. Question classification is a surface heuristic; learner target reuse may be pre-scripted. Read JSON transcripts for authenticity, scaffolding, errors, source accuracy and assessment validity. Direct API tests do not test scrolling, audio, local storage, timers or badge UI. No real learner data or history writes.','',f'Stop reason: {stop_reason or "completed"}. Request budget: {budget.used}/{budget.maximum}.']
   (out/'summary.md').write_text('\n'.join(lines),encoding='utf-8'); print('\nResults:',out.resolve())
 if __name__=='__main__': main()
