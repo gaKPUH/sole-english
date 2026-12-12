@@ -1,0 +1,29 @@
+name: SOLE offline regression tests
+on:
+  push:
+    branches: [develop]
+  pull_request:
+    branches: [develop]
+permissions:
+  contents: read
+jobs:
+  offline-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Backend mock tests
+        working-directory: backend
+        run: npm test
+      - name: Frontend syntax check
+        run: node --check docs/app.js
+      - name: Virtual learner offline self-test
+        run: python3 lab/virtual_lab.py --self-test
