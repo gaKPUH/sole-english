@@ -44,13 +44,18 @@ def load_words(path):
 
 def tokens(s): return re.findall(r"[a-z]+(?:['’-][a-z]+)*",s.lower())
 def question_counts(s):
- # Conservative surface heuristic: classify only clear question openings.
+ # Surface heuristic, not semantic coding. Preserve unclassified questions.
+ # A colon often introduces a question after a collaborative instruction.
  q=re.findall(r'([^.!?\n]+)\?',s); op=closed=other=0
  for x in q:
   x=x.strip().lower()
-  if re.match(r'^(what|why|how|where|when|who|which)\b',x): op+=1
-  elif re.match(r'^(is|are|am|was|were|do|does|did|can|could|would|will|have|has|had|should|may)\b',x):
-   if re.match(r'^(can|could|would) you (tell|explain|describe|share|give|compare)\b',x): op+=1
+  x=re.sub(r'^[\s"“‘*#>\-–—\d.)]+','',x)
+  if ':' in x:
+   x=x.rsplit(':',1)[1].strip(' \t"“‘*')
+  x=re.sub(r'^(?:(?:now|then|so|and|but|first|next|together),?\s+)+','',x)
+  if re.match(r'^(what|why|how|where|when|who|whom|whose|which)\b',x): op+=1
+  elif re.match(r'^(is|are|am|was|were|do|does|did|can|could|would|will|have|has|had|should|may|might)\b',x):
+   if re.match(r'^(can|could|would) you (?:please )?(tell|explain|describe|share|give|compare)\b',x): op+=1
    else: closed+=1
   else: other+=1
  return op,closed,other
@@ -58,7 +63,7 @@ def question_counts(s):
 def main():
  p=argparse.ArgumentParser(); p.add_argument('--full',action='store_true',help='150 learner turns, 20 review/quiz calls, additional dictionary probes'); p.add_argument('--avl',help='saved AVL HTML or one word per line'); p.add_argument('--case',type=int,choices=range(1,11)); p.add_argument('--delay',type=float,default=2.0); p.add_argument('--output',default='lab-results'); p.add_argument('--self-test',action='store_true'); a=p.parse_args()
  if a.self_test:
-  assert question_counts('What did you see? Do you like it? Can you tell me more?')==(2,1,0); assert len(CASES)==10 and all(len(c[-1])==15 for c in CASES); print('Self-test passed. No API calls.'); return
+  assert question_counts('What did you see? Do you like it? Can you tell me more?')==(2,1,0); assert question_counts('Discuss together: what clues could help?')==(1,0,0); assert question_counts('Now, how would you decide? And do you agree?')==(1,1,0); assert question_counts('**Could you please explain your idea?** Really?')==(1,0,1); assert question_counts('No question here.')==(0,0,0); assert len(CASES)==10 and all(len(c[-1])==15 for c in CASES); print('Self-test passed. No API calls.'); return
  target,label=load_words(a.avl); targetset=set(target); cases=[(i,c) for i,c in enumerate(CASES,1) if not a.case or a.case==i]; cases=cases if a.full or a.case else [cases[0],cases[5]]; limit=15 if a.full or a.case else 5
  print(f'{len(cases)} scenarios × {limit} chat turns + review/quiz and dictionary probes. Live Gemini usage. {label}. No teacher archive calls.'); token=getpass.getpass('Class access code (hidden): ').strip();
  if not token: sys.exit('No code entered.')
@@ -105,11 +110,11 @@ def main():
  finally:
   if rows:
    with (out/'turns.csv').open('w',newline='',encoding='utf-8-sig') as f: w=csv.DictWriter(f,fieldnames=list(rows[0])); w.writeheader(); w.writerows(rows)
-  lines=['# SOLE English virtual learner run','',f'Live backend calls attempted: {count}; errors: {errors}; completed chat turns: {len(rows)}.',label,'','## Per-scenario metrics','', '| Case | Turns | Mean tutor words | Over guideline | Open / classified questions | Exclamation marks | Target tokens | Recycled types per turn (sum) |','|---|---:|---:|---:|---:|---:|---:|---:|']
+  lines=['# SOLE English virtual learner run','',f'Live backend calls attempted: {count}; errors: {errors}; completed chat turns: {len(rows)}.',label,'','## Per-scenario metrics','', '| Case | Turns | Mean tutor words | Over guideline | Open / all questions | Closed | Unclassified | Exclamation marks | Target tokens | Recycled types per turn (sum) |','|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|']
   for i,c in cases:
    rr=[r for r in rows if r['case']==i];
    if not rr: continue
-   total=lambda k:sum(r[k] for r in rr if isinstance(r[k],(int,float))); den=total('open_questions')+total('closed_questions'); lines.append(f"| {i} {c[3]} | {len(rr)} | {statistics.mean(r['tutor_words'] for r in rr):.1f} | {total('over_guideline')} | {total('open_questions')}/{den} | {total('exclamations')} | {total('target_tokens') if target else 'N/A'} | {total('recycled_targets') if target else 'N/A'} |")
+   total=lambda k:sum(r[k] for r in rr if isinstance(r[k],(int,float))); den=total('open_questions')+total('closed_questions')+total('unclassified_questions'); lines.append(f"| {i} {c[3]} | {len(rr)} | {statistics.mean(r['tutor_words'] for r in rr):.1f} | {total('over_guideline')} | {total('open_questions')}/{den} | {total('closed_questions')} | {total('unclassified_questions')} | {total('exclamations')} | {total('target_tokens') if target else 'N/A'} | {total('recycled_targets') if target else 'N/A'} |")
   lines+=['','## Interpretation limits','Scripted probes are reproducible, not adaptive agents or evidence of acquisition. Question classification is a surface heuristic; learner target reuse may be pre-scripted. Read JSON transcripts for authenticity, scaffolding, errors, source accuracy and assessment validity. Direct API tests do not test scrolling, audio, local storage, timers or badge UI. No real learner data or history writes.','',f'Stopped on service error: {stopped}.']
   (out/'summary.md').write_text('\n'.join(lines),encoding='utf-8'); print('\nResults:',out.resolve())
 if __name__=='__main__': main()
