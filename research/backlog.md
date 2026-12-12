@@ -11,10 +11,10 @@ Baseline: 2dd6401 (v0.2). Work on develop only; no production deployment or live
 - 3d5c966: require explicit isolated HTTPS endpoint, reject known classroom host, disable redirects, cap HTTP attempts (default 20), report stop reason and suppress raw HTTP error bodies. Offline assertions added; verified in CI run 48920041269 (four backend tests passed, frontend syntax step passed, Python self-test passed; job logs inspected). Endpoint validation cannot establish ownership or isolation of arbitrary hosts; operator must verify lab deployment. No live requests made. Checkpoint/resume and noninteractive secret injection remain pending.
 
 ## 2026-12-11 — Request reporting consistency
-- 6099d87: removed redundant request counter; summaries now use the authoritative reserved count, including reservations interrupted before dispatch. This is conservative accounting, not a count of confirmed HTTP transmissions. CI pending; no live requests. Persistent accounting and atomic checkpoints remain pending.
+- 6099d87: removed redundant request counter; summaries now use the authoritative reserved count, including reservations interrupted before dispatch. This is conservative accounting, not a count of confirmed HTTP transmissions. Verified existing offline suite in CI runs [48952790951](https://github.com/gaKPUH/sole-english/actions/runs/48952790951) and [48952796952](https://github.com/gaKPUH/sole-english/actions/runs/48952796952): job logs inspected, four backend mock tests passed per run, frontend syntax and Python self-test passed. No dedicated interrupted-reservation integration test verified; no live requests. Persistent accounting and atomic checkpoints remain pending.
 
 ## Next work (priority order)
-1. Verify CI for 6099d87 and later commits; fix failures before further changes.
+1. Verify CI for each new commit; add a dedicated interrupted-reservation regression test. Existing suite verified through 4d0ffde. Track nonblocking Node 20 action deprecation warning.
 2. Complete checkpoint/resume, noninteractive secret injection and safe diagnostics; test offline. Update lab README for explicit endpoint and request budget. No live requests until authorized.
 3. Refine tutor prompt: natural encouragement, selective feedback, clarify intended meaning, useful input, varied peer tasks and meaningful questions. Add mock prompt tests.
 4. Inspect review/quiz UI for answer leakage; separate assessment from teaching, test transfer and answer positions.
