@@ -4,12 +4,15 @@ Baseline: 2dd6401 (v0.2). Work on develop only; no production deployment or live
 
 ## 2026-12-11 — Offline infrastructure and question coding
 - CI at e452afb: verified four backend mock tests passed, frontend syntax check passed, Python self-test passed. [Run](https://github.com/gaKPUH/sole-english/actions/runs/48906370930).
-- b5c5b4d: question coding handles colon-prefaced collaborative prompts, discourse markers and some formatting; summary includes unclassified questions in denominator and reports closed/unclassified counts. Synthetic self-test cases added. New CI result pending verification.
+- b5c5b4d: question coding handles colon-prefaced collaborative prompts, discourse markers and some formatting; summary includes unclassified questions in denominator and reports closed/unclassified counts. Synthetic self-test cases added. Verified: [CI run 48913761523](https://github.com/gaKPUH/sole-english/actions/runs/48913761523), four backend tests, syntax and Python self-test passed.
 - Heuristic counts punctuation-marked questions, not semantic openness; quoted questions, alternatives, rhetorical questions and unpunctuated prompts require manual coding. Do not infer acquisition from scripted probes.
 
+## 2026-12-11 — Lab request safety
+- 3d5c966: require explicit isolated HTTPS endpoint, reject known classroom host, disable redirects, cap HTTP attempts (default 20), report stop reason and suppress raw HTTP error bodies. Offline assertions added; CI pending. Endpoint validation cannot establish ownership or isolation of arbitrary hosts; operator must verify lab deployment. No live requests made. Checkpoint/resume and noninteractive secret injection remain pending.
+
 ## Next work (priority order)
-1. Verify CI for b5c5b4d and later commits; fix failures before further changes.
-2. Add request budget, explicit isolated endpoint, checkpoint/resume and safe diagnostics; test offline. No live requests until authorized.
+1. Verify CI for 3d5c966 and later commits; fix failures before further changes.
+2. Complete checkpoint/resume, noninteractive secret injection and safe diagnostics; test offline. Update lab README for explicit endpoint and request budget. No live requests until authorized.
 3. Refine tutor prompt: natural encouragement, selective feedback, clarify intended meaning, useful input, varied peer tasks and meaningful questions. Add mock prompt tests.
 4. Inspect review/quiz UI for answer leakage; separate assessment from teaching, test transfer and answer positions.
 5. Browser regression tests, session isolation, navigation and accessibility.
