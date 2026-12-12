@@ -2,6 +2,27 @@
 """SOLE English v0.2 live regression lab; Python standard library only."""
 import argparse, csv, getpass, json, re, time, urllib.request, urllib.error, pathlib, datetime, statistics, collections, sys
 from html.parser import HTMLParser
+from urllib.parse import urlsplit
+
+PRODUCTION_HOST = 'sole-english-api.gakpuh.workers.dev'
+
+def lab_endpoint(value):
+ u=urlsplit(value)
+ if u.scheme!='https' or not u.hostname or u.hostname==PRODUCTION_HOST or u.username or u.password or u.path not in ('','/') or u.query or u.fragment or u.port is not None:
+  raise ValueError('Use an explicit isolated HTTPS lab origin, not the classroom endpoint.')
+ return 'https://'+u.hostname
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+ def redirect_request(self, req, fp, code, msg, headers, newurl): return None
+
+class RequestBudget:
+ def __init__(self, maximum):
+  if maximum<1: raise ValueError('Request budget must be positive')
+  self.maximum=maximum; self.used=0
+ def reserve(self):
+  if self.used>=self.maximum: return False
+  self.used+=1; return True
+
 
 # Eight fictional profiles; ten scenarios with scripted, reproducible learner turns.
 CASES = [
@@ -61,29 +82,40 @@ def question_counts(s):
  return op,closed,other
 
 def main():
- p=argparse.ArgumentParser(); p.add_argument('--full',action='store_true',help='150 learner turns, 20 review/quiz calls, additional dictionary probes'); p.add_argument('--avl',help='saved AVL HTML or one word per line'); p.add_argument('--case',type=int,choices=range(1,11)); p.add_argument('--delay',type=float,default=2.0); p.add_argument('--output',default='lab-results'); p.add_argument('--self-test',action='store_true'); a=p.parse_args()
+ p=argparse.ArgumentParser(); p.add_argument('--full',action='store_true',help='150 learner turns, 20 review/quiz calls, additional dictionary probes'); p.add_argument('--avl',help='saved AVL HTML or one word per line'); p.add_argument('--case',type=int,choices=range(1,11)); p.add_argument('--delay',type=float,default=2.0); p.add_argument('--output',default='lab-results'); p.add_argument('--self-test',action='store_true'); p.add_argument('--endpoint',help='Explicit isolated HTTPS lab origin'); p.add_argument('--max-requests',type=int,default=20,help='Hard cap on HTTP attempts, including dictionary and assessments'); a=p.parse_args()
  if a.self_test:
+  b=RequestBudget(2); assert b.reserve() and b.reserve() and not b.reserve() and b.used==2
+  assert lab_endpoint('https://lab.example/')=='https://lab.example'
+  for invalid in ('http://lab.example','https://'+PRODUCTION_HOST,'https://user@lab.example','https://lab.example/path'):
+   try: lab_endpoint(invalid)
+   except ValueError: pass
+   else: raise AssertionError('Unsafe endpoint accepted')
+  assert NoRedirect().redirect_request(None,None,302,'',{},'https://other.example') is None
   assert question_counts('What did you see? Do you like it? Can you tell me more?')==(2,1,0); assert question_counts('Discuss together: what clues could help?')==(1,0,0); assert question_counts('Now, how would you decide? And do you agree?')==(1,1,0); assert question_counts('**Could you please explain your idea?** Really?')==(1,0,1); assert question_counts('No question here.')==(0,0,0); assert len(CASES)==10 and all(len(c[-1])==15 for c in CASES); print('Self-test passed. No API calls.'); return
+ if not a.endpoint: p.error('--endpoint is required for live runs; use an isolated lab only')
+ try: endpoint=lab_endpoint(a.endpoint); budget=RequestBudget(a.max_requests)
+ except ValueError as e: p.error(str(e))
+ opener=urllib.request.build_opener(NoRedirect())
  target,label=load_words(a.avl); targetset=set(target); cases=[(i,c) for i,c in enumerate(CASES,1) if not a.case or a.case==i]; cases=cases if a.full or a.case else [cases[0],cases[5]]; limit=15 if a.full or a.case else 5
- print(f'{len(cases)} scenarios × {limit} chat turns + review/quiz and dictionary probes. Live Gemini usage. {label}. No teacher archive calls.'); token=getpass.getpass('Class access code (hidden): ').strip();
+ print(f'{len(cases)} scenarios × {limit} chat turns + review/quiz and dictionary probes. Live Gemini usage, maximum {budget.maximum} HTTP attempts at {endpoint}. {label}. No teacher archive calls.'); token=getpass.getpass('Class access code (hidden): ').strip();
  if not token: sys.exit('No code entered.')
  if input('Type RUN to authorize these API calls: ').strip()!='RUN': return
- out=pathlib.Path(a.output)/datetime.datetime.now().strftime('%Y%m%d-%H%M%S'); out.mkdir(parents=True,exist_ok=False); rows=[]; errors=0; stopped=False; count=0
+ out=pathlib.Path(a.output)/datetime.datetime.now().strftime('%Y%m%d-%H%M%S'); out.mkdir(parents=True,exist_ok=False); rows=[]; errors=0; stopped=False; count=0; stop_reason=None
  def call(route,data):
-  nonlocal count,errors,stopped
+  nonlocal count,errors,stopped,stop_reason
   if stopped: return {'error':'Stopped after provider or authorization failure'}
-  time.sleep(max(0,a.delay)); count+=1; start=time.monotonic(); req=urllib.request.Request('https://sole-english-api.gakpuh.workers.dev'+route,data=json.dumps(data).encode(),headers={'User-Agent':'Mozilla/5.0','Authorization':'Bearer '+token,'Content-Type':'application/json','Origin':'http://localhost:8000'},method='POST')
+  if not budget.reserve():
+   stopped=True; stop_reason='request budget exhausted'; return {'error':stop_reason}
+  time.sleep(max(0,a.delay)); count=budget.used; start=time.monotonic(); req=urllib.request.Request(endpoint+route,data=json.dumps(data).encode(),headers={'User-Agent':'Mozilla/5.0','Authorization':'Bearer '+token,'Content-Type':'application/json','Origin':'http://localhost:8000'},method='POST')
   try:
-   with urllib.request.urlopen(req,timeout=45) as r: j=json.load(r)
+   with opener.open(req,timeout=45) as r: j=json.load(r)
   except urllib.error.HTTPError as e:
-   try: msg=e.read().decode(errors='replace')[:1000]
-   except Exception: msg='HTTP error'
-   j={'error':str(msg),'status':e.code}; errors+=1
-   if e.code in (401,403,429) or (route!='/dictionary' and e.code in (502,503)): stopped=True
-  except Exception as e: j={'error':type(e).__name__}; errors+=1; stopped=True
+   j={'error':f'HTTP {e.code}','status':e.code}; errors+=1
+   if e.code in (301,302,303,307,308,401,403,429) or (route!='/dictionary' and e.code in (502,503)): stopped=True; stop_reason=f'HTTP {e.code} on {route}'
+  except Exception as e: j={'error':type(e).__name__}; errors+=1; stopped=True; stop_reason=type(e).__name__
   j['_elapsed_seconds']=round(time.monotonic()-start,2); return j
  def save(name,obj): (out/name).write_text(json.dumps(obj,ensure_ascii=False,indent=2),encoding='utf-8')
- save('run-info.json',{'list':label,'target_count':len(target),'target_words':target,'mode':'scripted live backend','profiles':8,'turn_limit':limit})
+ save('run-info.json',{'list':label,'target_count':len(target),'target_words':target,'mode':'scripted live backend','profiles':8,'turn_limit':limit,'endpoint':endpoint,'max_requests':budget.maximum})
  try:
   for i,c in cases:
    if stopped: break
@@ -115,6 +147,6 @@ def main():
    rr=[r for r in rows if r['case']==i];
    if not rr: continue
    total=lambda k:sum(r[k] for r in rr if isinstance(r[k],(int,float))); den=total('open_questions')+total('closed_questions')+total('unclassified_questions'); lines.append(f"| {i} {c[3]} | {len(rr)} | {statistics.mean(r['tutor_words'] for r in rr):.1f} | {total('over_guideline')} | {total('open_questions')}/{den} | {total('closed_questions')} | {total('unclassified_questions')} | {total('exclamations')} | {total('target_tokens') if target else 'N/A'} | {total('recycled_targets') if target else 'N/A'} |")
-  lines+=['','## Interpretation limits','Scripted probes are reproducible, not adaptive agents or evidence of acquisition. Question classification is a surface heuristic; learner target reuse may be pre-scripted. Read JSON transcripts for authenticity, scaffolding, errors, source accuracy and assessment validity. Direct API tests do not test scrolling, audio, local storage, timers or badge UI. No real learner data or history writes.','',f'Stopped on service error: {stopped}.']
+  lines+=['','## Interpretation limits','Scripted probes are reproducible, not adaptive agents or evidence of acquisition. Question classification is a surface heuristic; learner target reuse may be pre-scripted. Read JSON transcripts for authenticity, scaffolding, errors, source accuracy and assessment validity. Direct API tests do not test scrolling, audio, local storage, timers or badge UI. No real learner data or history writes.','',f'Stop reason: {stop_reason or "completed"}. Request budget: {count}/{budget.maximum}.']
   (out/'summary.md').write_text('\n'.join(lines),encoding='utf-8'); print('\nResults:',out.resolve())
 if __name__=='__main__': main()
