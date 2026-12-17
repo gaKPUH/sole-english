@@ -51,3 +51,5 @@ test('scripted practice does not invoke AI or speech automatically',async()=>{
  let f=fixture();f.run("startSession(1);$('draft').value='Yesterday I go to the beach.'");await f.run('send()');let saved=JSON.parse(f.storage.get('sole-lab-v2'));assert.equal(saved.messages.length,2);assert.equal(f.calls.length,0);
  await f.run("speak('Aloha')");assert.equal(f.calls.length,0);assert.match(f.ids.get('status').textContent,/connected Lab/);
 });
+
+test('access code selects default Lab, verifies rate limits, and is never stored',async()=>{let f=fixture();f.context.fetch=async(url)=>{f.calls.push(url);return {ok:true,json:async()=>({environment:'lab',rateLimitsReady:true})}};f.ids.get('code').value='fictional';await f.ids.get('save').onclick();assert.equal(f.run('s.prefs.endpoint'),'https://sole-english-lab-api.gakpuh.workers.dev');assert.equal(f.run('labVerified'),true);assert.deepEqual(f.calls,['https://sole-english-lab-api.gakpuh.workers.dev/health']);assert.ok(!f.storage.get('sole-lab-v2').includes('fictional'));f.ids.get('code').value='';await f.ids.get('save').onclick();assert.equal(f.run('s.prefs.endpoint'),'');assert.equal(f.run('labVerified'),false)});

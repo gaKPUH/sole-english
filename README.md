@@ -1,6 +1,6 @@
 # SOLE English — experimental Lab (develop)
 
-A mobile-first English learning partner for adult A1/A2 students in Hawaiʻi. This branch is research code and a local preview, not yet a deployed live Lab. No student account or API key is needed for the preview. Public scripted preview: https://gakpuh.github.io/sole-english/lab/ (fictional practice data only). Live AI, dictionary and teacher history require deployment and credentials.
+A mobile-first English learning partner for adult A1/A2 students in Hawaiʻi. This branch is research code for the deployed experimental Lab frontend and its separate backend. Provider credentials are not yet enabled. No student account or API key is needed for the preview. Public scripted preview: https://gakpuh.github.io/sole-english/lab/ (fictional practice data only). Live AI, dictionary and teacher history require deployment and credentials.
 
 ## Try it on your computer
 
@@ -14,7 +14,7 @@ Run offline: `python3 -m http.server 8001 --directory docs`; visit `http://local
 
 For an independent online preview, publish only the files in `docs/` to a *separate* static host or repository, on a distinct origin from the classroom Pages deployment. A provisional public scripted-only preview is hosted under `/lab/` on the existing Pages host; this is not a security boundary and is not for student data. Do not publish restricted vocabulary or learner data. Two GitHub Pages projects under one username share a browser origin: separate storage keys are not a security boundary. Prefer a separate origin before real learners use the experimental site.
 
-## Deploy an isolated Lab backend (operator step; not yet deployed)
+## Deploy an isolated Lab backend (configuration reference)
 
 Use the sample `backend/wrangler.lab.example.toml` as a template, copy it locally to an untracked file, and review all settings. Create a separate Cloudflare Worker named `sole-english-lab-api` in your own account with a separate Lab project and capped provider budget. Never overwrite the existing `sole-english-api` Worker. Do not deploy until permissions, quotas, and explicit approval are in place.
 
@@ -32,7 +32,7 @@ npx wrangler secret put GEMINI_TTS_API_KEY --config wrangler.lab.local.toml
 npx wrangler deploy --config wrangler.lab.local.toml
 ```
 
-Use unique, strong Lab tokens and separate provider credentials; do not paste them into chat or commit them. Configure exact allowed origins without URL paths, reserve unique rate-limit namespace IDs and configure provider spending controls and appropriate retention settings. The sample Lab config includes approximate rate limits of 18 text/review/dictionary requests and 6 speech requests per minute per Cloudflare location (shared by all Lab users in that location). Model and dictionary requests fail closed if either limit binding is unavailable or the environment is not Lab. These limits are not global quotas or guaranteed spending caps; establish an independent provider quota and approved budget before enabling credentials. Set `SOLE_ENVIRONMENT = "lab"`. The frontend refuses the known classroom Worker and first checks authenticated `/health`; no model call is made if the response does not confirm Lab mode. The status is "Lab connected" only after this check. Tokens are held in memory and must be re-entered on reload.
+Use unique, strong Lab tokens and separate provider credentials; do not paste them into chat or commit them. Configure exact allowed origins without URL paths, reserve unique rate-limit namespace IDs and configure provider spending controls and appropriate retention settings. The sample Lab config includes approximate rate limits of 18 text/review/dictionary requests and 6 speech requests per minute per Cloudflare location (shared by all Lab users in that location). Model and dictionary requests fail closed if either limit binding is unavailable or the environment is not Lab. These limits are not global quotas or guaranteed spending caps; establish an independent provider quota and approved budget before enabling credentials. Set `SOLE_ENVIRONMENT = "lab"`. The frontend refuses the known classroom Worker and first checks authenticated `/health`; no model call is made if the response does not confirm Lab mode. The status is "Lab connected" only after this check and confirmation of rate-limit bindings. Entering a Lab access code with a blank endpoint uses the dedicated `https://sole-english-lab-api.gakpuh.workers.dev` Worker; clearing the code in Settings returns to scripted practice. Tokens are held in memory and must be re-entered on reload.
 
 ### Natural AI audio
 

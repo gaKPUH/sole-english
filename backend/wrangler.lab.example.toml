@@ -7,7 +7,7 @@ compatibility_date = "2026-12-01"
 [vars]
 SOLE_ENVIRONMENT = "lab"
 ALLOWED_ORIGINS = "https://gakpuh.github.io,http://localhost:8001"
-GEMINI_MODEL = "" # Select the model available in your separate Lab account.
+GEMINI_MODEL = "gemini-3.5-flash-lite" # Verify availability in your separate Lab account.
 GEMINI_TTS_MODEL = "gemini-3.8-flash-tts"
 OPENAI_MODEL = ""
 ANTHROPIC_MODEL = ""
