@@ -1,5 +1,5 @@
-# SOLE English — Lab Preview
+# SOLE English — Experimental Lab publication snapshot
 
-Publication-only snapshot of [develop at 2ea2654](https://github.com/gaKPUH/sole-english/tree/2ea2654a4e63d48f4838faa7d37de0d5c21bdbe8). The GitHub development branch remains canonical. The preview uses a dedicated local-storage key, scripted responses only, no backend connections or teacher-history interface, and microphone recognition is disabled. No learner data or credentials should be entered.
+Generated from canonical develop commit [68d71b0](https://github.com/gaKPUH/sole-english/tree/68d71b02f56503b20078352e80bc00d19c479430). Serve the root on a separate static site; do not change the classroom Pages configuration. The preview runs scripted responses until an isolated Lab backend is configured. The known classroom backend is refused; live requests require an authenticated `/health` with environment lab. Natural voice is opt-in and requires the separate backend TTS configuration. No offline preview costs or production credentials.
 
-Run `python3 -m http.server 8001` from the preview checkout and open `http://localhost:8001`. A separate static host can serve this branch's root without changing the stable GitHub Pages configuration. This branch is a generated preview, not a development or merge target.
+Run locally with `python3 -m http.server 8001` and visit http://localhost:8001. Use fictional data only. See the canonical develop README for backend setup. This is a publication artifact, not a development or merge target.
