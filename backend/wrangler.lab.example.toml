@@ -1,0 +1,15 @@
+# Example only. Copy to wrangler.lab.local.toml and keep that file untracked.
+# Never deploy this configuration using the existing classroom worker name.
+name = "sole-english-lab-api"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+SOLE_ENVIRONMENT = "lab"
+ALLOWED_ORIGINS = "https://gakpuh.github.io,http://localhost:8001"
+GEMINI_MODEL = "" # Select the model available in your separate Lab account.
+GEMINI_TTS_MODEL = "gemini-3.8-flash-tts"
+OPENAI_MODEL = ""
+ANTHROPIC_MODEL = ""
+# Secrets: CLASS_TOKEN, TEACHER_TOKEN, GEMINI_API_KEY, GEMINI_TTS_API_KEY.
+# Optional: DICTIONARY_KEY and dedicated HISTORY KV namespace binding.

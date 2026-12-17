@@ -1,34 +1,44 @@
-# SOLE English — version 0.1 (pilot)
+# SOLE English — experimental Lab (develop)
 
-A mobile-first English learning partner for adult A1/A2 students in Hawaiʻi. This is source code and a local preview, not a deployed service. No student account or API key is needed for the preview. Live AI, dictionary and teacher history require deployment and credentials.
+A mobile-first English learning partner for adult A1/A2 students in Hawaiʻi. This branch is research code and a local preview, not yet a deployed live Lab. No student account or API key is needed for the preview. Live AI, dictionary and teacher history require deployment and credentials.
 
 ## Try it on your computer
 
-Unzip, open Terminal in this folder, then run `python3 -m http.server 8000 --directory docs`. Open http://localhost:8000 in a browser. The preview uses a few explicitly labelled scripted responses, not a language model. Try “Yesterday I go to the beach.” then Review. Browser audio availability varies. For microphone use, HTTPS or localhost is required; if the browser does not offer speech recognition, use the phone keyboard's dictation button instead.
+Unzip, open Terminal in this folder, then run `python3 -m http.server 8001 --directory docs`. Open http://localhost:8001 in a browser. The preview uses a few explicitly labelled scripted responses, not a language model. Try “Yesterday I go to the beach.” then Review. Natural AI speech is available only with an isolated, configured Lab backend. Browser audio availability varies. For microphone use, HTTPS or localhost is required; if the browser does not offer speech recognition, use the phone keyboard's dictation button instead.
 
-## Deploy the frontend (GitHub Pages)
+## Lab frontend and deployment
 
-Create a **new** GitHub repository named `sole-english` (do not overwrite another project). Upload the folder contents, including `docs` and `backend`, but never upload secrets or private course materials. In Settings → Pages choose Deploy from a branch → main → /docs. The student page is `https://YOUR-GITHUB-USERNAME.github.io/sole-english/`, and the teacher page is `/sole-english/teacher.html` at the same origin. The teacher page itself is public HTML; all history requests are protected by the backend teacher token.
+This is the experimental `develop` branch. The stable classroom site remains on `main`. The Lab uses a separate browser storage key, with newest messages first on screen but chronological data for model requests, export and history. Start a fresh session to clear the conversation, session word bank and assessment; imported course notes and vocabulary are retained as device settings.
 
-## Deploy the secure backend (Cloudflare Workers)
+Run offline: `python3 -m http.server 8001 --directory docs`; visit `http://localhost:8001`. The default is a scripted practice preview. Natural AI speech requires a verified isolated Lab worker. Choose a device voice for local speech if one is available.
 
-Install Node.js and run these commands from `backend/`:
+For an independent online preview, publish only the files in `docs/` to a *separate* static host or repository, not to the classroom Pages deployment. Do not publish restricted vocabulary or learner data. Two GitHub Pages projects under one username share a browser origin: separate storage keys are not a security boundary. Prefer a separate origin before real learners use the experimental site.
+
+## Deploy an isolated Lab backend (operator step; not yet deployed)
+
+Use the sample `backend/wrangler.lab.example.toml` as a template, copy it locally to an untracked file, and review all settings. Create a separate Cloudflare Worker named `sole-english-lab-api` in your own account with a separate Lab project and capped provider budget. Never overwrite the existing `sole-english-api` Worker. Do not deploy until permissions, quotas, and explicit approval are in place.
+
+From `backend/` after verifying the configuration:
 
 ```sh
+cp wrangler.lab.example.toml wrangler.lab.local.toml
+# Edit GEMINI_MODEL and ALLOWED_ORIGINS as needed.
 npx wrangler login
-npx wrangler kv namespace create HISTORY
+npx wrangler secret put CLASS_TOKEN --config wrangler.lab.local.toml
+npx wrangler secret put TEACHER_TOKEN --config wrangler.lab.local.toml
+npx wrangler secret put GEMINI_API_KEY --config wrangler.lab.local.toml
+npx wrangler secret put GEMINI_TTS_API_KEY --config wrangler.lab.local.toml
+# Optional: add separate dictionary and history configuration.
+npx wrangler deploy --config wrangler.lab.local.toml
 ```
 
-Edit `wrangler.toml`: uncomment the KV binding, insert the returned ID, set `ALLOWED_ORIGINS` to the exact GitHub Pages origin (no path), and choose model IDs currently available in your own provider accounts. Set at least one model and corresponding secret. For example, use `npx wrangler secret put OPENAI_API_KEY` and paste the secret at the prompt. The other provider secrets are `GEMINI_API_KEY` and `ANTHROPIC_API_KEY`. OpenAI and Gemini use chat-completions-compatible requests; Anthropic uses Messages. Some models do not support the selected JSON mode or token parameters; choose compatible models. API access and billing are separate from ordinary chat subscriptions.
+Use unique, strong Lab tokens and separate provider credentials; do not paste them into chat or commit them. Configure exact allowed origins without URL paths, enforce Cloudflare rate limits, provider spending controls and appropriate retention settings. Set `SOLE_ENVIRONMENT = "lab"`. The frontend refuses the known classroom Worker and first checks authenticated `/health`; no model call is made if the response does not confirm Lab mode. The status is "Lab connected" only after this check. Tokens are held in memory and must be re-entered on reload.
 
-```sh
-npx wrangler secret put CLASS_TOKEN
-npx wrangler secret put TEACHER_TOKEN
-npx wrangler secret put DICTIONARY_KEY
-npx wrangler deploy
-```
+### Natural AI audio
 
-Generate distinct, strong random tokens (e.g. `openssl rand -hex 24`). Share only the class token with students. Obtain a learner dictionary key from https://dictionaryapi.com/products/api-learners-dictionary and review its terms for your deployment. Keep all secrets on the Worker, not in GitHub. Enter the Worker HTTPS URL and class token in student Settings, select a provider, and save. The class token is held only in browser memory and must be reentered after refresh. The teacher enters the separate teacher token on teacher.html. Configure provider spending limits, Cloudflare rate limiting, and origin allowlists before distributing the site. A shared class code is suitable for a small supervised pilot, not a public production service.
+Selectable Kore, Aoede and Puck voices use Gemini TTS through the Lab Worker. The `/speech` route is opt-in via a separate TTS API credential and supported `GEMINI_TTS_MODEL`; it receives only selected reply/word text and matching, optional teacher-reviewed pronunciation guidance. The request is non-streaming and asks the Gemini Interactions API not to store interaction state (`store:false`); this does not guarantee zero provider retention. WAV is checked before playback. Audio plays only when requested, cached in memory for the visit (12 clips), and Stop cancels playback or discards an in-flight result. No automatic live speech requests, audio storage, or audio sharing. A device voice can be chosen instead; no local voice may be available. Hawaiian pronunciation is not guaranteed and requires human review.
+
+See [Gemini speech generation](https://ai.google.dev/gemini-api/docs/speech-generation). No live speech tests or paid API requests have been performed for this update.
 
 ## AVL 1–500
 
@@ -46,4 +56,4 @@ Students must opt in to share full text conversation history. The app uploads th
 
 ## Validation
 
-Run `node --check docs/app.js` and `node --test backend/worker.test.mjs`. Tests exercise backend authorization, origin checks, consent, dictionary routing, model routing and review validation with mock services. They do not verify live provider credentials, real browsers, deployment, dictionary licensing or learning outcomes. Pilot with representative A1/A2 learners before relying on it. Recommended next step: a small group of test conversations with a teacher checking brevity, non-sycophantic tone, correction quality and vocabulary sense selection.
+Run `node --check docs/app.js`, `node --test backend/worker.test.mjs tests/frontend.test.mjs`, and `python3 lab/virtual_lab.py --self-test`. Tests exercise backend authorization, origin checks, consent, dictionary routing, model routing and review validation with mock services. They do not verify live provider credentials, real browsers, deployment, dictionary licensing or learning outcomes. Pilot with representative A1/A2 learners before relying on it. Recommended next step: a small group of test conversations with a teacher checking brevity, non-sycophantic tone, correction quality and vocabulary sense selection.

@@ -25,5 +25,7 @@ jobs:
         run: npm test
       - name: Frontend syntax check
         run: node --check docs/app.js
+      - name: Frontend offline regression tests
+        run: node --test tests/frontend.test.mjs
       - name: Virtual learner offline self-test
         run: python3 lab/virtual_lab.py --self-test

@@ -25,3 +25,12 @@ Baseline: 2dd6401 (v0.2). Work on develop only; no production deployment or live
 
 ## Constraints
 Public repository: no credentials, actual learner data, restricted vocabulary lists or raw transcripts. No production deployment, paid services or major policy changes without approval. Offline tests establish software behavior only, not live model quality or learning outcomes.
+
+
+## 2026-12-16 — Experimental interface, tutor and natural speech
+- Fixed header/navigation/composer, independently scrolling conversation, newest-first display with chronological storage and API context; distinct Lab storage key.
+- Explicit continue/new session with reset of session-specific word bank, grammar, review, consent and nickname; retains locally imported vocabulary/course notes. Added optional additional word list.
+- Refined tutor prompt for authentic, meaning-first input, selective correction, clarification, varied peer tasks and vocabulary recycling. Separate transfer-focused quiz prompt, rejects duplicate/review-copy items and shuffles options; local optional names for the unverified practice badge only.
+- Added selectable Gemini natural AI voices with authenticated isolated Lab health check and opt-in speech route, bounded input, teacher-reviewed pronunciation cues, WAV response validation, in-memory audio cache, manual playback and stop; device voice option. No automatic API calls.
+- Frontend mock tests cover display/data order, new-session isolation, refusal of classroom backend, and scripted mode. Backend tests cover auth, disabled speech, mocked TTS/wav and quiz validation. No actual voice or live model quality claims. No live calls; production main unchanged.
+- To deploy: create separate Lab frontend host and Worker with dedicated credentials, rates and budgets. Actual voices, Hawaiian pronunciation, accessibility, real browser regressions, transfer validity and autonomous virtual-lab checkpoint/resume remain pending.
