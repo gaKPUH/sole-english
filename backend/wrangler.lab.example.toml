@@ -13,3 +13,19 @@ OPENAI_MODEL = ""
 ANTHROPIC_MODEL = ""
 # Secrets: CLASS_TOKEN, TEACHER_TOKEN, GEMINI_API_KEY, GEMINI_TTS_API_KEY.
 # Optional: DICTIONARY_KEY and dedicated HISTORY KV namespace binding.
+
+# Reserve unique namespace IDs in the Lab account; do not reuse classroom namespaces.
+# Per Cloudflare location, approximate limits, not a global budget.
+[[ratelimits]]
+name = "LAB_AI_LIMIT"
+namespace_id = "680501"
+[ratelimits.simple]
+limit = 18
+period = 60
+
+[[ratelimits]]
+name = "LAB_SPEECH_LIMIT"
+namespace_id = "680502"
+[ratelimits.simple]
+limit = 6
+period = 60

@@ -1,6 +1,6 @@
 # SOLE English — experimental Lab (develop)
 
-A mobile-first English learning partner for adult A1/A2 students in Hawaiʻi. This branch is research code and a local preview, not yet a deployed live Lab. No student account or API key is needed for the preview. Live AI, dictionary and teacher history require deployment and credentials.
+A mobile-first English learning partner for adult A1/A2 students in Hawaiʻi. This branch is research code and a local preview, not yet a deployed live Lab. No student account or API key is needed for the preview. Public scripted preview: https://gakpuh.github.io/sole-english/lab/ (fictional practice data only). Live AI, dictionary and teacher history require deployment and credentials.
 
 ## Try it on your computer
 
@@ -12,7 +12,7 @@ This is the experimental `develop` branch. The stable classroom site remains on 
 
 Run offline: `python3 -m http.server 8001 --directory docs`; visit `http://localhost:8001`. The default is a scripted practice preview. Natural AI speech requires a verified isolated Lab worker. Choose a device voice for local speech if one is available.
 
-For an independent online preview, publish only the files in `docs/` to a *separate* static host or repository, not to the classroom Pages deployment. Do not publish restricted vocabulary or learner data. Two GitHub Pages projects under one username share a browser origin: separate storage keys are not a security boundary. Prefer a separate origin before real learners use the experimental site.
+For an independent online preview, publish only the files in `docs/` to a *separate* static host or repository, on a distinct origin from the classroom Pages deployment. A provisional public scripted-only preview is hosted under `/lab/` on the existing Pages host; this is not a security boundary and is not for student data. Do not publish restricted vocabulary or learner data. Two GitHub Pages projects under one username share a browser origin: separate storage keys are not a security boundary. Prefer a separate origin before real learners use the experimental site.
 
 ## Deploy an isolated Lab backend (operator step; not yet deployed)
 
@@ -32,7 +32,7 @@ npx wrangler secret put GEMINI_TTS_API_KEY --config wrangler.lab.local.toml
 npx wrangler deploy --config wrangler.lab.local.toml
 ```
 
-Use unique, strong Lab tokens and separate provider credentials; do not paste them into chat or commit them. Configure exact allowed origins without URL paths, enforce Cloudflare rate limits, provider spending controls and appropriate retention settings. Set `SOLE_ENVIRONMENT = "lab"`. The frontend refuses the known classroom Worker and first checks authenticated `/health`; no model call is made if the response does not confirm Lab mode. The status is "Lab connected" only after this check. Tokens are held in memory and must be re-entered on reload.
+Use unique, strong Lab tokens and separate provider credentials; do not paste them into chat or commit them. Configure exact allowed origins without URL paths, reserve unique rate-limit namespace IDs and configure provider spending controls and appropriate retention settings. The sample Lab config includes approximate rate limits of 18 text/review/dictionary requests and 6 speech requests per minute per Cloudflare location (shared by all Lab users in that location). Model and dictionary requests fail closed if either limit binding is unavailable or the environment is not Lab. These limits are not global quotas or guaranteed spending caps; establish an independent provider quota and approved budget before enabling credentials. Set `SOLE_ENVIRONMENT = "lab"`. The frontend refuses the known classroom Worker and first checks authenticated `/health`; no model call is made if the response does not confirm Lab mode. The status is "Lab connected" only after this check. Tokens are held in memory and must be re-entered on reload.
 
 ### Natural AI audio
 

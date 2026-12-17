@@ -1,5 +1,5 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';import worker from './worker.js';
-let db=new Map();const env={CLASS_TOKEN:'student-secret',TEACHER_TOKEN:'teacher-secret',ALLOWED_ORIGINS:'https://test.example',OPENAI_API_KEY:'mock',OPENAI_MODEL:'mock',DICTIONARY_KEY:'mock',HISTORY:{put:async(k,v,o)=>db.set(k,{v,o}),get:async k=>JSON.parse(db.get(k)?.v||'null'),delete:async k=>db.delete(k),list:async()=>({keys:[...db].map(([name,v])=>({name,metadata:v.o.metadata})),list_complete:true})}};
+let db=new Map();const env={SOLE_ENVIRONMENT:'lab',LAB_AI_LIMIT:{limit:async()=>({success:true})},LAB_SPEECH_LIMIT:{limit:async()=>({success:true})},CLASS_TOKEN:'student-secret',TEACHER_TOKEN:'teacher-secret',ALLOWED_ORIGINS:'https://test.example',OPENAI_API_KEY:'mock',OPENAI_MODEL:'mock',DICTIONARY_KEY:'mock',HISTORY:{put:async(k,v,o)=>db.set(k,{v,o}),get:async k=>JSON.parse(db.get(k)?.v||'null'),delete:async k=>db.delete(k),list:async()=>({keys:[...db].map(([name,v])=>({name,metadata:v.o.metadata})),list_complete:true})}};
 function req(path,body={},token='student-secret',origin='https://test.example'){return worker.fetch(new Request('https://worker.example'+path,{method:'POST',headers:{Origin:origin,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body)}),env)}
 test('reject invalid tokens and origins',async()=>{assert.equal((await req('/chat',{},'bad')).status,401);assert.equal((await req('/teacher/list')).status,401);assert.equal((await req('/chat',{},'student-secret','https://bad.example')).status,403)});
 test('consented history, teacher access and deletion',async()=>{let id='12345678-1234-1234-1234-123456789012',b={id,messages:[{role:'user',content:'Hello'}]};assert.equal((await req('/history',b)).status,400);assert.equal((await req('/history',{...b,consent:true})).status,200);let j=await (await req('/teacher/get',{id},'teacher-secret')).json();assert.equal(j.messages[0].content,'Hello');assert.equal(db.get('chat:'+id).o.expirationTtl,2592000);await req('/teacher/delete',{id},'teacher-secret');assert.equal(db.size,0)});
@@ -8,7 +8,7 @@ test('group and imported AVL instructions; separate quiz',async()=>{let old=glob
 
 test('authenticated isolated Lab health and disabled speech',async()=>{
  assert.equal((await req('/health',{},'bad')).status,401);
- let h=await(await req('/health')).json();assert.equal(h.environment,'unverified');assert.equal(h.speechEnabled,false);
+ let h=await(await req('/health')).json();assert.equal(h.environment,'lab');assert.equal(h.rateLimitsReady,true);assert.equal(h.speechEnabled,false);
  let old=globalThis.fetch;globalThis.fetch=()=>{throw Error('unexpected network')};try{
  assert.equal((await req('/speech',{text:'Hello',voice:'Kore'})).status,503);
  }finally{globalThis.fetch=old}
@@ -35,4 +35,20 @@ test('quiz rejects duplicates and review copies and preserves shuffled answer',a
  const valid={question:'Fresh situation?',options:['correct','wrong 1','wrong 2'],answer:0,hint:'answer leak',lesson:'answer leak'};
  globalThis.fetch=async(url,opts)=>{let p=JSON.parse(opts.body).messages[0].content;assert.ok(p.includes('Test transfer'));return Response.json({choices:[{message:{content:JSON.stringify({questions:[valid,{...valid,question:'Already reviewed?'},{...valid,question:'Repeated options?',options:['x','x','y']},valid]})}}]})};
  try{let r=await(await req('/quiz',{provider:'openai',messages:[],previousReview:['Already reviewed?']})).json();assert.equal(r.questions.length,1);let q=r.questions[0];assert.equal(q.options[q.answer],'correct');assert.equal('hint' in q,false);assert.equal('lesson' in q,false)}finally{globalThis.fetch=old}
+});
+
+test('Lab requests fail closed without isolated rate limits or Lab flag; throttled requests never call providers',async()=>{
+ const old=globalThis.fetch, prior={...env};let calls=0;
+ globalThis.fetch=async()=>{calls++;throw Error('unexpected network')};
+ const body={provider:'openai',messages:[{role:'user',content:'Hello'}]};
+ try{
+  delete env.LAB_AI_LIMIT;assert.equal((await req('/chat',body)).status,503);assert.equal((await req('/speech',{text:'Hello',voice:'Kore'})).status,503);
+  assert.equal((await(await req('/health')).json()).rateLimitsReady,false);
+  env.LAB_AI_LIMIT=prior.LAB_AI_LIMIT;env.SOLE_ENVIRONMENT='classroom';assert.equal((await req('/chat',body)).status,503);
+  env.SOLE_ENVIRONMENT='lab';env.LAB_AI_LIMIT={limit:async x=>{assert.equal(x.key,'sole-english-lab-shared');return {success:false}}};
+  for(const path of ['/chat','/review','/quiz','/dictionary'])assert.equal((await req(path,body)).status,429);
+  env.LAB_SPEECH_LIMIT={limit:async()=>({success:false})};assert.equal((await req('/speech',{text:'Hi',voice:'Kore'})).status,429);
+  env.LAB_AI_LIMIT={limit:async()=>{throw Error('unavailable')}};assert.equal((await req('/chat',body)).status,503);
+  assert.equal(calls,0);
+ }finally{globalThis.fetch=old;Object.assign(env,prior)}
 });
