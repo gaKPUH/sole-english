@@ -52,3 +52,16 @@ test('Lab requests fail closed without isolated rate limits or Lab flag; throttl
   assert.equal(calls,0);
  }finally{globalThis.fetch=old;Object.assign(env,prior)}
 });
+
+test('review and quiz reject literal multiword answer leakage before feedback',async()=>{
+ const old=globalThis.fetch;
+ const item={question:'Choose the best expression.',options:['take part','take apart','take over'],answer:0};
+ const cases=[{...item,question:'Use TAKE, PART in this sentence.'},{...item,question:'Choose a phrase for joining.',hint:'Try take part.'},{...item,question:'Choose a phrase for joining a club.',lesson:'Say take part.'},{...item,question:'Choose a phrase for joining a group.',explanation:'Take part means participate.'}];
+ globalThis.fetch=async()=>Response.json({choices:[{message:{content:JSON.stringify({questions:cases})}}]});
+ try{
+  const review=await(await req('/review',{provider:'openai'})).json();
+  assert.equal(review.questions.length,1);assert.equal(review.questions[0].explanation,cases[3].explanation);
+  const quiz=await(await req('/quiz',{provider:'openai'})).json();
+  assert.equal(quiz.questions.length,3);assert.ok(quiz.questions.every(q=>q.options[q.answer]==='take part'&&!('hint' in q)));
+ }finally{globalThis.fetch=old}
+});

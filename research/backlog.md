@@ -34,3 +34,6 @@ Public repository: no credentials, actual learner data, restricted vocabulary li
 - Added selectable Gemini natural AI voices with authenticated isolated Lab health check and opt-in speech route, bounded input, teacher-reviewed pronunciation cues, WAV response validation, in-memory audio cache, manual playback and stop; device voice option. No automatic API calls.
 - Frontend mock tests cover display/data order, new-session isolation, refusal of classroom backend, and scripted mode. Backend tests cover auth, disabled speech, mocked TTS/wav and quiz validation. No actual voice or live model quality claims. No live calls; production main unchanged.
 - To deploy: create separate Lab frontend host and Worker with dedicated credentials, rates and budgets. Actual voices, Hawaiian pronunciation, accessibility, real browser regressions, transfer validity and autonomous virtual-lab checkpoint/resume remain pending.
+
+## 2026-12-17 — Assessment phrase leakage guard
+- Reject literal multiword correct options in question stems and (for review) pre-answer teaching notes or hints, ignoring case and punctuation. Post-answer explanations remain allowed; quiz metadata is still stripped. Added mocked route regression. Single-word and semantic leakage, near-duplicate items and client-side answer visibility remain outside this narrow check. No live calls or deployment.
